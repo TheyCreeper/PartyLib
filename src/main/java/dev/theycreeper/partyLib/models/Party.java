@@ -5,13 +5,19 @@ import org.bukkit.entity.Player;
 import java.util.*;
 
 public class Party {
+    private final UUID id;
     private final Map<UUID, Player> members = new LinkedHashMap<>();
     private final Map<UUID, Player> invitations = new LinkedHashMap<>();
     private UUID leader;
 
-    public Party(Player leader) {
+    public Party(UUID id, Player leader) {
+        this.id = id;
         this.leader = leader.getUniqueId();
         addPlayer(leader);
+    }
+
+    public UUID getId() {
+        return id;
     }
 
     public Player getLeader() {
@@ -48,6 +54,10 @@ public class Party {
 
     public boolean removeInvitation(Player player) {
         return invitations.remove(player.getUniqueId()) != null;
+    }
+
+    public boolean hasInvitation(Player player) {
+        return invitations.containsKey(player.getUniqueId());
     }
 
     public List<Player> clearInvitations() {

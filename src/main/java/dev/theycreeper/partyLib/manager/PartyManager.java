@@ -9,8 +9,13 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import java.util.*;
 
 public class PartyManager implements Listener {
+    private final PartyRepository repository;
     private final Map<UUID, Party> memberships = new HashMap<>();
     private final Set<Party> parties = new HashSet<>();
+
+    public PartyManager(PartyRepository repository) {
+        this.repository = Objects.requireNonNull(repository);
+    }
 
     public Party getParty(Player player) {
         return memberships.get(player.getUniqueId());
@@ -31,14 +36,16 @@ public class PartyManager implements Listener {
             return;
         }
         if (party == null) {
-            party = new Party(leader);
+            party = new Party(repository.createParty(leader.getUniqueId()), leader);
             parties.add(party);
             memberships.put(leader.getUniqueId(), party);
         }
-        if (!party.invite(invitee)) {
+        if (party.hasInvitation(invitee)) {
             leader.sendMessage(invitee.getName() + " already has an invitation to your party.");
             return;
         }
+        repository.invite(party.getId(), leader.getUniqueId(), invitee.getUniqueId());
+        party.invite(invitee);
         leader.sendMessage("Invited " + invitee.getName() + " to your party.");
         invitee.sendMessage(leader.getName() + " invited you to their party. Use /party accept "
                 + leader.getName() + " or /party decline " + leader.getName() + ".");
@@ -50,11 +57,12 @@ public class PartyManager implements Listener {
             return;
         }
         Party party = getParty(leader);
-        if (party == null || !party.isLeader(leader) || !party.removeInvitation(player)) {
+        if (party == null || !party.isLeader(leader) || !party.hasInvitation(player)) {
             player.sendMessage("You do not have an invitation from that party leader.");
             return;
         }
-        removeInvitations(player);
+        repository.acceptInvitation(party.getId(), player.getUniqueId());
+        clearLocalInvitations(player);
         party.addPlayer(player);
         memberships.put(player.getUniqueId(), party);
         broadcast(party, player.getName() + " joined the party.");
@@ -62,10 +70,12 @@ public class PartyManager implements Listener {
 
     public void decline(Player player, Player leader) {
         Party party = getParty(leader);
-        if (party == null || !party.isLeader(leader) || !party.removeInvitation(player)) {
+        if (party == null || !party.isLeader(leader) || !party.hasInvitation(player)) {
             player.sendMessage("You do not have an invitation from that party leader.");
             return;
         }
+        repository.declineInvitation(party.getId(), player.getUniqueId());
+        party.removeInvitation(player);
         player.sendMessage("Declined " + leader.getName() + "'s party invitation.");
         leader.sendMessage(player.getName() + " declined your party invitation.");
     }
@@ -100,6 +110,7 @@ public class PartyManager implements Listener {
             leader.sendMessage("Only a party leader can disband a party.");
             return;
         }
+        repository.disbandParty(party.getId());
         broadcast(party, "The party was disbanded.");
         for (Player member : party.getPlayerList()) memberships.remove(member.getUniqueId());
         cancelInvitations(party);
@@ -135,6 +146,10 @@ public class PartyManager implements Listener {
 
     private void removeMember(Party party, Player player, String message) {
         boolean wasLeader = party.isLeader(player);
+        UUID newLeader = wasLeader ? party.getPlayerList().stream()
+                .filter(member -> !member.getUniqueId().equals(player.getUniqueId()))
+                .map(Player::getUniqueId).findFirst().orElse(null) : null;
+        repository.removeMember(party.getId(), player.getUniqueId(), newLeader);
         party.removePlayer(player);
         memberships.remove(player.getUniqueId());
         broadcast(party, player.getName() + message);
@@ -149,6 +164,11 @@ public class PartyManager implements Listener {
     }
 
     private void removeInvitations(Player player) {
+        repository.removeInvitations(player.getUniqueId());
+        clearLocalInvitations(player);
+    }
+
+    private void clearLocalInvitations(Player player) {
         for (Party party : parties) party.removeInvitation(player);
     }
 

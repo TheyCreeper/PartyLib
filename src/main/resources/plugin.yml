@@ -4,3 +4,9 @@ version: '${version}'
 main: dev.theycreeper.partyLib.PartyLib
 api-version: '26.3'
 load: POSTWORLD
+commands:
+  party:
+    description: Manage your party
+    aliases: [p]
+  testparty:
+    description: Create test players

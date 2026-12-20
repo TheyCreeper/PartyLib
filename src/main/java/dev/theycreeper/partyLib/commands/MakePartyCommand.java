@@ -1,6 +1,5 @@
 package dev.theycreeper.partyLib.commands;
 
-import dev.theycreeper.murdermystery.MurderMystery;
 import dev.theycreeper.partyLib.PartyLib;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -31,11 +30,11 @@ public class MakePartyCommand implements CommandExecutor {
             for (int i = 1; i <= playerNumber; i++) {
                 p.performCommand("fp spawn");
             }
-            Bukkit.getScheduler().runTaskLater(MurderMystery.getInstance(), () -> {
+            Bukkit.getScheduler().runTaskLater(PartyLib.getInstance(), () -> {
                 for (int i = 1; i <= playerNumber; i++) {
                     p.performCommand("p " + p.getName() + "_" + i);
                 }
-                Bukkit.getScheduler().runTaskLater(MurderMystery.getInstance(), () -> {
+                Bukkit.getScheduler().runTaskLater(PartyLib.getInstance(), () -> {
                     for (int i = 1; i <= playerNumber; i++) {
                         p.performCommand("fp cmd " + p.getName() + "_" + i + " p accept " + p.getName());
                     }
